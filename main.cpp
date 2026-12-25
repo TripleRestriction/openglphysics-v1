@@ -33,7 +33,7 @@ int main()
   glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
   glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-  GLFWwindow *window = glfwCreateWindow(width, height, "hello world", NULL,
+  GLFWwindow *window = glfwCreateWindow(width, height, "OpenGLPhysics-v1", NULL,
                                         NULL);
   if (window == NULL) {
     std::cerr << "Failed to create window!" << std::endl;
