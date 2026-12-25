@@ -108,7 +108,7 @@ int main()
   glFrontFace(GL_CW);
   Texture tex("./textures/blocks1.jpg");
 
-  Camera camera(width, height, glm::vec3(0.0f, 2.0f, 40.0f));
+  Camera camera(width, height, glm::vec3(4.0f, 5.0f, 30.0f));
   ObjectHandler world;
 
   world.SpawnObject(OBJECT_TYPE::BOX, glm::vec3(30.0f, 10.0f, 10.0f),
@@ -124,7 +124,7 @@ int main()
 
   world.SpawnObject(OBJECT_TYPE::SPHERE, glm::vec3(2.0f, 2.0f, 2.0f),
                     glm::vec3(-7.2f, 6.5f, 0.0f), sphereVao, sphereEbo,
-                    sphereVbo, 1.0f / 50);
+                    sphereVbo, 1.0f / 100);
 
   for (int y = 0; y < 6; y++) {
     for (int x = 0; x < 3; x++) {

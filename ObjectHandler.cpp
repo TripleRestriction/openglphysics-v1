@@ -23,8 +23,10 @@ void ObjectHandler::SpawnObject(OBJECT_TYPE type, glm::vec3 scale,
 }
 
 // SAT!!
-bool BoxesIntersect(Object3D &A, Object3D &B, Contact &contact, float dt)
+bool BoxesIntersect(Object3D &A, Object3D &B, float dt,
+                    std::vector<Contact> &contacts)
 {
+  Contact contact;
   glm::vec3 T = B.Position - A.Position;
   glm::vec3 e = A.GetScale() / 2.0f;
   glm::vec3 f = B.GetScale() / 2.0f;
@@ -170,13 +172,19 @@ bool BoxesIntersect(Object3D &A, Object3D &B, Contact &contact, float dt)
     }
     // compute average point
     if (totalCornersInside > 0) {
-      glm::vec3 avg(0.0f);
+      // glm::vec3 avg(0.0f);
       for (size_t i = 0; i < totalCornersInside; i++) {
-        avg += cornersInside.at(i);
+        Contact c = contact;
+        // avg += cornersInside.at(i);
+        glm::vec3 p = cornersInside.at(i);
+        c.ptOnA_World = p + bestAxis * (minOverlap * 0.5f);
+        c.ptOnB_World = p - bestAxis * (minOverlap * 0.5f);
+        contacts.push_back(c);
       }
-      avg /= static_cast<float>(totalCornersInside);
-      contact.ptOnA_World = avg;
-      contact.ptOnB_World = avg;
+      // avg /= static_cast<float>(totalCornersInside);
+      // contact.ptOnA_World = avg;
+      // contact.ptOnB_World = avg;
+      return true;
 
     } else {
       // if A won
@@ -242,13 +250,14 @@ bool BoxesIntersect(Object3D &A, Object3D &B, Contact &contact, float dt)
   glm::vec3 p = contact.ptOnA_World;
   contact.ptOnA_World = p + bestAxis * (minOverlap * 0.5f);
   contact.ptOnB_World = p - bestAxis * (minOverlap * 0.5f);
-
+  contacts.push_back(contact);
   return true;
 }
 
-bool SphereBoxIntersect(Object3D &sphere, Object3D &box, Contact &contact,
-                        float dt)
+bool SphereBoxIntersect(Object3D &sphere, Object3D &box, float dt,
+                        std::vector<Contact> &contacts)
 {
+  Contact contact;
   glm::vec3 q = box.Position;
   glm::vec3 v = sphere.Position;
   glm::vec3 d = v - q;
@@ -269,11 +278,14 @@ bool SphereBoxIntersect(Object3D &sphere, Object3D &box, Contact &contact,
   contact.ptOnA_World = sphere.Position -
                         contact.normal * sphere.GetScale().x / 2.0f;
   contact.ptOnB_World = q;
+  contacts.push_back(contact);
   return true;
 }
 
-bool SpheresIntersect(Object3D &s1, Object3D &s2, Contact &contact, float dt)
+bool SpheresIntersect(Object3D &s1, Object3D &s2, float dt,
+                      std::vector<Contact> &v)
 {
+  Contact contact;
   float r1 = s1.GetScale().x / 2;
   float r2 = s2.GetScale().x / 2;
   glm::vec3 diff = s1.Position - s2.Position;
@@ -289,10 +301,11 @@ bool SpheresIntersect(Object3D &s1, Object3D &s2, Contact &contact, float dt)
   contact.ptOnA_World = s1.Position - contact.normal * r1;
   contact.ptOnB_World = s2.Position + contact.normal * r2;
   contact.separationDistance = dist - (r1 + r2);
+  v.push_back(contact);
   return true;
 }
 
-void ResolveContact(Contact &contact)
+void ResolveContact(Contact &contact, bool fixPos)
 {
   Object3D *a = contact.bodyA;
   Object3D *b = contact.bodyB;
@@ -328,11 +341,24 @@ void ResolveContact(Contact &contact)
     elasticity = 0.0f;
   }
 
-  if (velAlongNormal >= 0.0f)
-    return;
+  if (fixPos) {
+    float tA = a->inverseMass / totalInvMass;
+    float tB = b->inverseMass / totalInvMass;
+    glm::vec3 ds = (contact.ptOnB_World - contact.ptOnA_World) * 0.1f;
+    a->Position += ds * tA;
+    b->Position -= ds * tB;
+  }
+
+  // if (velAlongNormal >= 0.0f)
+  //   return;
 
   float impulseJ = -(1.0f + elasticity) * velAlongNormal /
                    (totalInvMass + angularFactor);
+  float oldImpulse = contact.accumulatedImpulse;
+  contact.accumulatedImpulse = std::max(oldImpulse + impulseJ, 0.0f);
+  impulseJ = contact.accumulatedImpulse - oldImpulse;
+  if (impulseJ == 0.0f)
+    return;
   glm::vec3 vectorImpulseJ = n * impulseJ;
 
   a->ApplyImpulse(contact.ptOnA_World, vectorImpulseJ);
@@ -358,50 +384,47 @@ void ResolveContact(Contact &contact)
 
     float impulseJt = -glm::dot(vab, t) / (totalInvMass + tangentAngularFactor);
 
-    float maxFriction = friction * impulseJ;
+    float maxFriction = friction * contact.accumulatedImpulse;
     impulseJt = glm::clamp(impulseJt, -maxFriction, maxFriction);
 
     glm::vec3 vectorImpulseJt = t * impulseJt;
     a->ApplyImpulse(contact.ptOnA_World, vectorImpulseJt);
     b->ApplyImpulse(contact.ptOnB_World, -vectorImpulseJt);
   }
-
-  float tA = a->inverseMass / totalInvMass;
-  float tB = b->inverseMass / totalInvMass;
-  glm::vec3 ds = (contact.ptOnB_World - contact.ptOnA_World) * 0.4f;
-  a->Position += ds * tA;
-  b->Position -= ds * tB;
 }
 
 void ObjectHandler::DrawAll(Shader &shader, float dt)
 {
+
   for (Object3D &o : Objects) {
     o.ApplyGravity(dt);
     o.Integrate(dt);
   }
 
+  std::vector<Contact> contacts;
   for (size_t i = 0; i < Objects.size(); i++) {
     Object3D &o = Objects[i];
     for (size_t j = i + 1; j < Objects.size(); j++) {
       Object3D &p = Objects[j];
-      Contact contact;
       if (o.Type == OBJECT_TYPE::SPHERE && p.Type == OBJECT_TYPE::SPHERE) {
-        if (SpheresIntersect(o, p, contact, dt)) {
-          ResolveContact(contact);
+        if (SpheresIntersect(o, p, dt, contacts)) {
         }
       } else if (o.Type == OBJECT_TYPE::BOX && p.Type == OBJECT_TYPE::BOX) {
-        if (BoxesIntersect(o, p, contact, dt)) {
-          ResolveContact(contact);
+        if (BoxesIntersect(o, p, dt, contacts)) {
         }
       } else if (o.Type == OBJECT_TYPE::SPHERE && p.Type == OBJECT_TYPE::BOX) {
-        if (SphereBoxIntersect(o, p, contact, dt)) {
-          ResolveContact(contact);
+        if (SphereBoxIntersect(o, p, dt, contacts)) {
         }
       } else if (o.Type == OBJECT_TYPE::BOX && p.Type == OBJECT_TYPE::SPHERE) {
-        if (SphereBoxIntersect(p, o, contact, dt)) {
-          ResolveContact(contact);
+        if (SphereBoxIntersect(p, o, dt, contacts)) {
         }
       }
+    }
+  }
+
+  for (int iter = 0; iter < 6; iter++) {
+    for (Contact &contact : contacts) {
+      ResolveContact(contact, iter == 5);
     }
   }
 

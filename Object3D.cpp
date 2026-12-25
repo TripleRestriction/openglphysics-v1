@@ -65,26 +65,9 @@ glm::vec3 Object3D::LocalToGlobal(const glm::vec3 &localCoord)
 
 void Object3D::ApplyGravity(float dt)
 {
-  // if (inverseMass < 0.0f)
-  //   return;
-
-  // if (Position.y < -5.0f) {
-  //   float impulseJ = -(1 + Elasticity) *
-  //                    glm::dot(LinearVelocity, glm::vec3(0.0f, 1.0f, 0.0f)) /
-  //                    inverseMass;
-  //   glm::vec3 vectorImpulseJ = glm::vec3(0.0f, 1.0f, 0.0f) * impulseJ;
-  //   this->ApplyLinearImpulse(vectorImpulseJ);
-  // }
-  // dv = g * dt
   glm::vec3 impulseGravity = glm::vec3(0.0f, -10.0f, 0.0f) * dt * mass;
   ApplyLinearImpulse(impulseGravity);
 }
-
-// void Object3D::Integrate(float dt)
-// {
-//   // ds = v * dt
-//   Position += LinearVelocity * dt;
-// }
 
 void Object3D::Integrate(float dt)
 {
