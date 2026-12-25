@@ -1,4 +1,4 @@
-#OpenGLPhysics-v1
+# OpenGLPhysics-v1
 A small project made in 10 days to learn OpenGL and mess around with some physics.
 ## Todo:
 Make Sphere-Cuboid collision pair work
