@@ -9,7 +9,6 @@ struct Contact {
 
   glm::vec3 normal;
   float separationDistance;
-  float timeOfImpact;
   Object3D *bodyA = nullptr;
   Object3D *bodyB = nullptr;
 };

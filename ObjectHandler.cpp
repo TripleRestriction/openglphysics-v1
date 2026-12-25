@@ -5,6 +5,7 @@
 #include "external/glm/ext/matrix_float3x3.hpp"
 #include "external/glm/ext/vector_float3.hpp"
 #include "external/glm/geometric.hpp"
+#include <algorithm>
 #include <array>
 #include <cfloat>
 #include <vector>
@@ -19,92 +20,6 @@ void ObjectHandler::SpawnObject(OBJECT_TYPE type, glm::vec3 scale,
   TotalObjects++;
   Objects.push_back(
       Object3D(type, scale, position, v, e, vb, TotalObjects, iMass));
-}
-
-// a is taken as ray start, b is taken assphere
-// m = distance vector between both spheres
-// a = v dot v
-// b = m dot v
-// c = m dot m - R ^ 2
-bool RaySphere(const glm::vec3 &rayStart, const glm::vec3 &raydir,
-               const glm::vec3 &sphereCenter, const float sphereRadius,
-               float &t1, float &t2)
-{
-  glm::vec3 m = sphereCenter - rayStart;
-  float a = glm::dot(raydir, raydir);
-  float b = glm::dot(m, raydir);
-  float c = glm::dot(m, m) - sphereRadius * sphereRadius;
-  float delta = b * b - a * c;
-  float invA = 1 / a;
-  if (delta < 0) {
-    // no real solution
-    return false;
-  }
-
-  const float deltaRoot = sqrtf(delta);
-  t1 = invA * (b - deltaRoot);
-  t2 = invA * (b + deltaRoot);
-  return true;
-}
-
-bool SphereSphereDynamic(const Object3D *sphereA, const Object3D *sphereB,
-                         const glm::vec3 &posA, const glm::vec3 &posB,
-                         const glm::vec3 &velA, const glm::vec3 &velB,
-                         const float dt, glm::vec3 &ptOnA, glm::vec3 &ptOnB,
-                         float &toi)
-{
-  // "freeze" sphere B
-  glm::vec3 relativeVelocity = velA - velB;
-  // find how far A moved, relative to B
-  glm::vec3 endPtA = posA + relativeVelocity * dt;
-  glm::vec3 startPtA = posA;
-  // calculate displacement vector of ray
-  glm::vec3 rayDir = endPtA - startPtA;
-
-  float t0 = 0;
-  float t1 = 0;
-  if (glm::dot(rayDir, rayDir) < 0.001 * 0.001) {
-    // ray too short
-    // prevents division by zero
-    glm::vec3 ab = posB - posA;
-    float radius = sphereA->GetScale().x / 2 + sphereB->GetScale().x / 2 +
-                   0.001f;
-    if (glm::dot(ab, ab) > radius * radius) {
-      return false;
-    }
-  } else if (!RaySphere(posA, rayDir, posB,
-                        sphereA->GetScale().x / 2 + sphereB->GetScale().x / 2,
-                        t0, t1)) {
-    // return false if ray misses
-    return false;
-  }
-
-  // ray did hit
-  // convert frame fraction to actual seconds
-  // t0 will be mathematically smaller than t1
-  t0 *= dt;
-  t1 *= dt;
-
-  if (t1 < 0.0f) {
-    // collision in past
-    return false;
-  }
-
-  // get earliest positive of the toi
-  toi = (t0 < 0.0f) ? 0.0f : t0;
-
-  if (toi > dt) {
-    // too far in the future, no need right now
-    return false;
-  }
-
-  glm::vec3 newPosA = posA + velA * dt;
-  glm::vec3 newPosB = posB + velB * dt;
-  glm::vec3 ab = newPosB - newPosA;
-  ab = glm::normalize(ab);
-  ptOnA = newPosA + ab * (sphereA->GetScale().x / 2);
-  ptOnB = newPosB - ab * (sphereB->GetScale().x / 2);
-  return true;
 }
 
 // SAT!!
@@ -331,32 +246,50 @@ bool BoxesIntersect(Object3D &A, Object3D &B, Contact &contact, float dt)
   return true;
 }
 
+bool SphereBoxIntersect(Object3D &sphere, Object3D &box, Contact &contact,
+                        float dt)
+{
+  glm::vec3 q = box.Position;
+  glm::vec3 v = sphere.Position;
+  glm::vec3 d = v - q;
+  glm::vec3 f = box.GetScale() / 2.0f;
+  contact.bodyA = &sphere;
+  contact.bodyB = &box;
+  for (size_t k = 0; k < 3; k++) {
+    float x = glm::dot(d, box.Orientation_Matrix[k]);
+    x = std::clamp(x, -f[k], f[k]);
+    q += x * box.Orientation_Matrix[k];
+  }
+  v = sphere.Position - q;
+  float dist = glm::length(v);
+  if (dist > sphere.GetScale().x / 2.0f || dist < 1e-6f) {
+    return false;
+  }
+  contact.normal = v / dist;
+  contact.ptOnA_World = sphere.Position -
+                        contact.normal * sphere.GetScale().x / 2.0f;
+  contact.ptOnB_World = q;
+  return true;
+}
+
 bool SpheresIntersect(Object3D &s1, Object3D &s2, Contact &contact, float dt)
 {
-  glm::vec3 posA = s1.Position;
-  glm::vec3 posB = s2.Position;
-  glm::vec3 velA = s1.LinearVelocity;
-  glm::vec3 velB = s2.LinearVelocity;
+  float r1 = s1.GetScale().x / 2;
+  float r2 = s2.GetScale().x / 2;
+  glm::vec3 diff = s1.Position - s2.Position;
+  float dist = glm::length(diff);
+  if (dist > r1 + r2) {
+    return false;
+  }
+
   contact.bodyA = &s1;
   contact.bodyB = &s2;
-  if (SphereSphereDynamic(&s1, &s2, posA, posB, velA, velB, dt,
-                          contact.ptOnA_World, contact.ptOnB_World,
-                          contact.timeOfImpact)) {
-    contact.ptOnA_Local = s1.GlobalToLocal(contact.ptOnA_World);
-    contact.ptOnB_Local = s2.GlobalToLocal(contact.ptOnB_World);
-
-    // small check just in case s1 Postion = s2 Position
-    glm::vec3 diff = s1.Position - s2.Position;
-    contact.normal = (glm::dot(diff, diff) > 0.00001f)
-                         ? glm::normalize(diff)
-                         : glm::vec3(0.0f, 1.0f, 0.0f);
-
-    glm::vec3 ab = s2.Position - s1.Position;
-    float r = glm::length(ab) - (s1.GetScale().x / 2 + s2.GetScale().x / 2);
-    contact.separationDistance = r;
-    return true;
-  }
-  return false;
+  // small check just in case s1 Position = s2 Position
+  contact.normal = (dist > 0.001f) ? diff / dist : glm::vec3(0.0f, 1.0f, 0.0f);
+  contact.ptOnA_World = s1.Position - contact.normal * r1;
+  contact.ptOnB_World = s2.Position + contact.normal * r2;
+  contact.separationDistance = dist - (r1 + r2);
+  return true;
 }
 
 void ResolveContact(Contact &contact)
@@ -458,6 +391,14 @@ void ObjectHandler::DrawAll(Shader &shader, float dt)
         }
       } else if (o.Type == OBJECT_TYPE::BOX && p.Type == OBJECT_TYPE::BOX) {
         if (BoxesIntersect(o, p, contact, dt)) {
+          ResolveContact(contact);
+        }
+      } else if (o.Type == OBJECT_TYPE::SPHERE && p.Type == OBJECT_TYPE::BOX) {
+        if (SphereBoxIntersect(o, p, contact, dt)) {
+          ResolveContact(contact);
+        }
+      } else if (o.Type == OBJECT_TYPE::BOX && p.Type == OBJECT_TYPE::SPHERE) {
+        if (SphereBoxIntersect(p, o, contact, dt)) {
           ResolveContact(contact);
         }
       }

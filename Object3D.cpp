@@ -105,7 +105,7 @@ void Object3D::Integrate(float dt)
 
   glm::vec3 dAngle = AngularVelocity * dt;
   float angle = glm::length(dAngle);
-  AngularVelocity *= 0.99f;
+  // AngularVelocity *= 0.98f;
   if (angle > 0.00001f) {
     glm::quat dq = glm::angleAxis(angle, dAngle / angle);
     SetOrientation(glm::normalize(dq * Orientation));

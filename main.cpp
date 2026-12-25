@@ -108,42 +108,33 @@ int main()
   glFrontFace(GL_CW);
   Texture tex("./textures/blocks1.jpg");
 
-  Camera camera(width, height, glm::vec3(0.0f, 2.0f, 20.0f));
+  Camera camera(width, height, glm::vec3(0.0f, 2.0f, 40.0f));
   ObjectHandler world;
 
-  world.SpawnObject(OBJECT_TYPE::BOX, glm::vec3(10.0f, 10.0f, 10.0f),
-                    glm::vec3(10.0f, -5.0f, 0.0f), cubeVao, cubeEbo, cubeVbo,
+  world.SpawnObject(OBJECT_TYPE::BOX, glm::vec3(30.0f, 10.0f, 10.0f),
+                    glm::vec3(5.0f, -5.0f, 0.0f), cubeVao, cubeEbo, cubeVbo,
                     0.0f);
-  world.SpawnObject(OBJECT_TYPE::BOX, glm::vec3(1.0f, 1.0f, 1.0f),
-                    glm::vec3(10.0f, 5.0f, 0.0f), cubeVao, cubeEbo, cubeVbo,
-                    1.0f / 10.0f);
-  world.SpawnObject(OBJECT_TYPE::SPHERE, glm::vec3(10.0f, 10.0f, 10.0f),
-                    glm::vec3(0.0f, -5.0f, 0.0f), sphereVao, sphereEbo,
-                    sphereVbo, 0.0f);
-  world.SpawnObject(OBJECT_TYPE::SPHERE, glm::vec3(1.0f, 1.0f, 1.0f),
-                    glm::vec3(0.0f, 5.0f, 0.0f), sphereVao, sphereEbo,
-                    sphereVbo, (float)1 / 10);
-  world.SpawnObject(OBJECT_TYPE::SPHERE, glm::vec3(1.0f, 1.0f, 1.0f),
-                    glm::vec3(0.0f, 4.0f, 0.0f), sphereVao, sphereEbo,
-                    sphereVbo, (float)1 / 10);
-  world.SpawnObject(OBJECT_TYPE::SPHERE, glm::vec3(1.0f, 1.0f, 1.0f),
-                    glm::vec3(0.0f, 3.0f, 0.0f), sphereVao, sphereEbo,
-                    sphereVbo, (float)1 / 10);
-  world.SpawnObject(OBJECT_TYPE::SPHERE, glm::vec3(1.0f, 1.0f, 1.0f),
-                    glm::vec3(0.0f, 2.0f, 0.0f), sphereVao, sphereEbo,
-                    sphereVbo, (float)1 / 10);
-  world.SpawnObject(OBJECT_TYPE::SPHERE, glm::vec3(1.0f, 1.0f, 1.0f),
-                    glm::vec3(1.0f, 2.0f, 0.0f), sphereVao, sphereEbo,
-                    sphereVbo, (float)1 / 10);
-  world.SpawnObject(OBJECT_TYPE::SPHERE, glm::vec3(1.0f, 1.0f, 1.0f),
-                    glm::vec3(1.0f, 3.0f, 0.0f), sphereVao, sphereEbo,
-                    sphereVbo, (float)1 / 10);
-  world.SpawnObject(OBJECT_TYPE::SPHERE, glm::vec3(1.0f, 1.0f, 1.0f),
-                    glm::vec3(1.0f, 4.0f, 0.0f), sphereVao, sphereEbo,
-                    sphereVbo, (float)1 / 10);
-  // world.SpawnObject(OBJECT_TYPE::BOX, glm::vec3(1.0f, 1.0f, 1.0f),
-  //                   glm::vec3(0.0f, 1.0f, 0.0f), cubeVao, cubeEbo, cubeVbo,
-  //                   (float)1 / 10);
+
+  world.SpawnObject(OBJECT_TYPE::BOX, glm::vec3(12.0f, 0.5f, 4.0f),
+                    glm::vec3(-3.0f, 2.31f, 0.0f), cubeVao, cubeEbo, cubeVbo,
+                    0.0f);
+
+  world.Objects.back().SetOrientation(
+      glm::angleAxis(glm::radians(-25.0f), glm::vec3(0.0f, 0.0f, 1.0f)));
+
+  world.SpawnObject(OBJECT_TYPE::SPHERE, glm::vec3(2.0f, 2.0f, 2.0f),
+                    glm::vec3(-7.2f, 6.5f, 0.0f), sphereVao, sphereEbo,
+                    sphereVbo, 1.0f / 50);
+
+  for (int y = 0; y < 6; y++) {
+    for (int x = 0; x < 3; x++) {
+      for (int z = 0; z < 3; z++) {
+        glm::vec3 pos(7.0f + x, 0.5f + y, -1.0f + z);
+        world.SpawnObject(OBJECT_TYPE::SPHERE, glm::vec3(1.0f), pos, sphereVao,
+                          sphereEbo, sphereVbo, 1.0f / 5);
+      }
+    }
+  }
 
   shader.Activate();
 
