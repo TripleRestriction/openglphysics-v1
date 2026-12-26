@@ -1,12 +1,18 @@
 CXX = g++
 CC = gcc
 CXXFLAGS = -std=c++17 -Iexternal/glad/include -Iexternal/imgui -O2 -MMD -MP
-LDFLAGS = -lglfw -lGL -ldl
+
+ifeq ($(OS),Windows_NT)
+    LDFLAGS = -static -lglfw3 -lopengl32 -lgdi32
+    TARGET = game.exe
+else
+    LDFLAGS = -lglfw -lGL -ldl
+    TARGET = game.out
+endif
 
 SRCS = $(wildcard *.cpp) $(wildcard external/imgui/*.cpp)
 OBJS = $(SRCS:.cpp=.o) external/glad/src/glad.o
 DEPS = $(SRCS:.cpp=.d)
-TARGET = game.out
 
 .PHONY: all clean
 

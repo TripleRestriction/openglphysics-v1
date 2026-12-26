@@ -398,7 +398,6 @@ void ObjectHandler::DrawAll(Shader &shader, float dt)
 
   for (Object3D &o : Objects) {
     o.ApplyGravity(dt);
-    o.Integrate(dt);
   }
 
   std::vector<Contact> contacts;
@@ -422,10 +421,16 @@ void ObjectHandler::DrawAll(Shader &shader, float dt)
     }
   }
 
-  for (int iter = 0; iter < 6; iter++) {
+  // change this
+  size_t totalIters = 40;
+  for (int iter = 0; iter < totalIters; iter++) {
     for (Contact &contact : contacts) {
-      ResolveContact(contact, iter == 5);
+      ResolveContact(contact, iter == totalIters - 1);
     }
+  }
+
+  for (Object3D &o : Objects) {
+    o.Integrate(dt);
   }
 
   for (Object3D &o : Objects) {

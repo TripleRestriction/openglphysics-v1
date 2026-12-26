@@ -250,11 +250,23 @@ int main()
     glfwSwapBuffers(window);
     glfwPollEvents();
   }
+
+  ImGui_ImplOpenGL3_Shutdown();
+  ImGui_ImplGlfw_Shutdown();
+  ImGui::DestroyContext();
+
   cubeVao.Delete();
   cubeVbo.Delete();
   cubeEbo.Delete();
+  sphereVao.Delete();
+  sphereVbo.Delete();
+  sphereEbo.Delete();
   shader.Delete();
+  depthShader.Delete();
   tex.Delete();
+  glDeleteFramebuffers(1, &depthMapFBO);
+  glDeleteTextures(1, &depthMap);
+
   glfwDestroyWindow(window);
   glfwTerminate();
   return 0;
